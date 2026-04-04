@@ -2251,7 +2251,25 @@ export class ZonePacketHandlers {
       case ItemUseOptions.DRINK:
       case ItemUseOptions.EAT:
       case ItemUseOptions.USE_MEDICAL:
-        server.useConsumable(client, character, item, animationId);
+        if (count > 1) {
+          const eatItems =
+            character.getInventoryAsContainer()[item.itemDefinitionId] ?? [];
+          for (let i = 0; i < Math.min(count, eatItems.length); i++) {
+            const currentItem = eatItems[i];
+            if (!character.getInventoryItem(currentItem.itemGuid)) continue;
+            if (
+              !(await server.consumeItemAsync(
+                client,
+                character,
+                currentItem,
+                animationId
+              ))
+            )
+              break;
+          }
+        } else {
+          server.useConsumable(client, character, item, animationId);
+        }
         break;
       case ItemUseOptions.USE_AIRDROP:
         const localCharacter = character;
@@ -2260,7 +2278,25 @@ export class ZonePacketHandlers {
         });
         break;
       case ItemUseOptions.USE:
-        server.useItem(client, character, item, animationId);
+        if (count > 1 && item.itemDefinitionId === Items.WATER_EMPTY) {
+          const waterItems =
+            character.getInventoryAsContainer()[Items.WATER_EMPTY] ?? [];
+          for (let i = 0; i < Math.min(count, waterItems.length); i++) {
+            const currentItem = waterItems[i];
+            if (!character.getInventoryItem(currentItem.itemGuid)) continue;
+            if (
+              !(await server.fillWaterBottleAsync(
+                client,
+                character,
+                currentItem,
+                animationId
+              ))
+            )
+              break;
+          }
+        } else {
+          server.useItem(client, character, item, animationId);
+        }
         break;
       case ItemUseOptions.REFUEL:
         server.refuelVehicle(

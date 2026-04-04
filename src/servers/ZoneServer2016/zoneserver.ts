@@ -7701,6 +7701,127 @@ export class ZoneServer2016 extends EventEmitter {
     });
   }
 
+  async fillWaterBottleAsync(
+    client: Client,
+    character: BaseFullCharacter,
+    item: BaseItem,
+    animationId: number
+  ): Promise<boolean> {
+    const itemDefinition = this.getItemDefinition(item.itemDefinitionId);
+    if (!itemDefinition || item.itemDefinitionId !== Items.WATER_EMPTY)
+      return false;
+    let timeout = 0;
+    for (const a in UseOptions) {
+      if (
+        UseOptions[a].itemDef == item.itemDefinitionId &&
+        UseOptions[a].type == ItemUseOptions.USE
+      ) {
+        timeout = UseOptions[a].timeout;
+        break;
+      }
+    }
+    return await new Promise<boolean>((resolve) => {
+      this.utilizeHudTimer(
+        client,
+        itemDefinition.NAME_ID,
+        timeout,
+        animationId,
+        () => {
+          if (
+            client.character.mountedContainer != character &&
+            character != client.character
+          ) {
+            resolve(false);
+            return;
+          }
+          if (!client.character.characterStates.inWater) {
+            this.sendAlert(client, "There is no water source nearby");
+            resolve(false);
+            return;
+          }
+          this.fillPass(client, character, item);
+          resolve(true);
+        }
+      );
+    });
+  }
+
+  async consumeItemAsync(
+    client: Client,
+    character: Character | BaseLootableEntity,
+    item: BaseItem,
+    animationId: number
+  ): Promise<boolean> {
+    const itemDefinition = this.getItemDefinition(item.itemDefinitionId);
+    if (!itemDefinition) return false;
+    let doReturn = true;
+    let drinkCount = 0,
+      eatCount = 0,
+      comfortCount = 0;
+    let staminaCount = 0,
+      enduranceCount = 0;
+    let givetrash = 0,
+      healCount = 0,
+      bandagingCount = 0;
+    let timeout = 0;
+    let healType: HealTypes;
+    for (const a in UseOptions) {
+      if (
+        UseOptions[a].itemDef == item.itemDefinitionId &&
+        (UseOptions[a].type == ItemUseOptions.EAT ||
+          UseOptions[a].type == ItemUseOptions.DRINK ||
+          UseOptions[a].type == ItemUseOptions.USE_MEDICAL)
+      ) {
+        const useOption = UseOptions[a];
+        doReturn = false;
+        timeout = useOption.timeout;
+        if (useOption.drinkCount) drinkCount = useOption.drinkCount;
+        if (useOption.eatCount) eatCount = useOption.eatCount;
+        if (useOption.comfortCount) comfortCount = useOption.comfortCount;
+        if (useOption.staminaCount) staminaCount = useOption.staminaCount;
+        if (useOption.enduranceCount) enduranceCount = useOption.enduranceCount;
+        if (useOption.givetrash) givetrash = useOption.givetrash;
+        if (useOption.healCount) healCount = useOption.healCount;
+        if (useOption.bandagingCount) bandagingCount = useOption.bandagingCount;
+        if (useOption.healType) healType = useOption.healType;
+      }
+    }
+    if (doReturn) return false;
+
+    return await new Promise<boolean>((resolve) => {
+      this.utilizeHudTimer(
+        client,
+        itemDefinition.NAME_ID,
+        timeout,
+        animationId,
+        () => {
+          if (
+            client.character.mountedContainer != character &&
+            character != client.character
+          ) {
+            resolve(false);
+            return;
+          }
+          this.useComsumablePass(
+            client,
+            character,
+            item,
+            eatCount,
+            drinkCount,
+            comfortCount,
+            staminaCount,
+            givetrash,
+            healCount,
+            bandagingCount,
+            enduranceCount,
+            healType
+          );
+          resolve(true);
+        }
+      );
+    });
+  }
+
   async useComsumablePass(
     client: Client,
     character: Character | BaseLootableEntity,
